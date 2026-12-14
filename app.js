@@ -81,6 +81,7 @@ function initPaymentPage() {
   let paymentStatusTimer = null;
   let paymentStatusDeadline = 0;
   let checkingPaymentStatus = false;
+  let checkoutAttemptResolved = false;
 
   document.querySelector("#year").textContent = String(new Date().getFullYear());
 
@@ -107,6 +108,7 @@ function initPaymentPage() {
     if (paymentResponse) return;
     paymentResponse = response;
     paymentCompleted = true;
+    checkoutAttemptResolved = true;
     window.clearTimeout(paymentStatusTimer);
     if (checkout) checkout.close();
     const pendingKey = `deplorix_pending_${currentOrder.submissionId}`;
@@ -144,6 +146,16 @@ function initPaymentPage() {
       if (status.authorized) {
         gatewayStatus.textContent = `Payment ${status.razorpay_payment_id || ""} was authorized by Razorpay and is waiting to be captured. Do not pay again; keep this page open while we check status.`;
         gatewayStatus.classList.remove("hidden");
+      }
+      if (status.failed) {
+        window.clearTimeout(paymentStatusTimer);
+        checkoutAttemptResolved = true;
+        if (checkout) checkout.close();
+        submitButton.disabled = false;
+        submitButton.textContent = "Retry Payment";
+        gatewayStatus.textContent = "Razorpay reported that this payment attempt failed, so checkout was closed. If your bank or UPI app shows money was deducted, do not retry—contact admissions first. Otherwise, you can retry the payment.";
+        gatewayStatus.classList.remove("hidden");
+        return;
       }
     } catch {
       gatewayStatus.textContent = "Waiting for Razorpay to confirm your payment. Do not pay again while checkout is open.";
@@ -339,7 +351,7 @@ function initPaymentPage() {
       }));
       await loadRazorpayCheckout();
 
-      let paymentResponseReceived = false;
+      checkoutAttemptResolved = false;
       const options = {
         key: order.keyId,
         amount: order.amount,
@@ -355,7 +367,7 @@ function initPaymentPage() {
         theme: { color: "#5b38d5" },
         modal: {
           ondismiss: () => {
-            if (!paymentResponseReceived) {
+            if (!checkoutAttemptResolved) {
               submitButton.disabled = false;
               submitButton.innerHTML = 'Pay with Razorpay <span aria-hidden="true">→</span>';
               gatewayStatus.textContent = "Checking Razorpay for your payment status. If you cancelled checkout, you can pay again below.";
@@ -366,20 +378,24 @@ function initPaymentPage() {
           }
         },
         handler: (response) => {
-          paymentResponseReceived = true;
+          checkoutAttemptResolved = true;
           finishCheckout(response);
         }
       };
 
       checkout = new window.Razorpay(options);
       checkout.on("payment.failed", (response) => {
+        checkoutAttemptResolved = true;
         const description = response?.error?.description;
         showError(formError, description ? `Razorpay could not complete the payment: ${description}` : "Razorpay could not complete the payment. Please try again.");
+        gatewayStatus.textContent = "This payment attempt failed. If your bank or UPI app shows money was deducted, do not retry—contact admissions first.";
+        gatewayStatus.classList.remove("hidden");
+        checkout.close();
         submitButton.disabled = false;
-        submitButton.innerHTML = 'Pay with Razorpay <span aria-hidden="true">→</span>';
+        submitButton.textContent = "Retry Payment";
       });
       checkout.on("payment.success", (response) => {
-        paymentResponseReceived = true;
+        checkoutAttemptResolved = true;
         finishCheckout(response);
       });
       checkout.open();
