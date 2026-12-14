@@ -14,7 +14,7 @@ Standalone student payment and enrollment review portal.
    npm run dev
    ```
 
-Open `http://127.0.0.1:4174/admin.html` and sign in. Set the fee in INR and generate a unique payment link for the student. Share the generated link; the student cannot edit its amount. Students must open their issued link to complete details, pay through Razorpay, attach a payment screenshot, and submit for review.
+Open `http://127.0.0.1:4174/admin` and sign in. Set the fee in INR and generate a unique payment link for the student. Share the generated link; the student cannot edit its amount. Students must open their issued link to complete details, pay through Razorpay, attach a payment screenshot, and submit for review.
 
 The server connects to the `deplorix_payment` database by default and creates `payments` and `payment_links` collections with indexes for payment IDs and hashed link tokens. Set `MONGODB_DB` to change the database. Student details, payment metadata, review status, and the required screenshot are saved in MongoDB. Each link stores an immutable INR amount on the server and can only be paid once.
 

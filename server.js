@@ -677,9 +677,13 @@ async function start() {
   await paymentLinks.createIndex({ id: 1 }, { unique: true });
   await paymentLinks.createIndex({ tokenHash: 1 }, { unique: true });
 
+  const querySuffix = (url) => (url.includes("?") ? url.slice(url.indexOf("?")) : "");
+
   if (isProduction) {
-    app.get(["/", "/payment", "/payment.html", "/index.html"], (req, res) => res.sendFile(staticFile("payment.html")));
-    app.get(["/admin", "/admin.html"], (req, res) => res.sendFile(staticFile("admin.html")));
+    app.get(["/payment.html", "/index.html"], (req, res) => res.redirect(301, `/payment${querySuffix(req.originalUrl)}`));
+    app.get("/admin.html", (req, res) => res.redirect(301, `/admin${querySuffix(req.originalUrl)}`));
+    app.get(["/", "/payment"], (req, res) => res.sendFile(staticFile("payment.html")));
+    app.get("/admin", (req, res) => res.sendFile(staticFile("admin.html")));
     app.get(["/styles.css", "/app.js"], (req, res) => res.sendFile(staticFile(req.path.slice(1))));
   } else {
     const { createServer: createViteServer } = await import("vite");
@@ -690,9 +694,16 @@ async function start() {
     });
     app.use((req, res, next) => {
       if (req.method === "GET" || req.method === "HEAD") {
+        const qs = querySuffix(req.url);
+        if (req.path === "/payment.html" || req.path === "/index.html") {
+          return res.redirect(301, `/payment${qs}`);
+        }
+        if (req.path === "/admin.html") {
+          return res.redirect(301, `/admin${qs}`);
+        }
         const cleanPath = req.path.replace(/\/+$/, "") || "/";
-        if (cleanPath === "/admin") req.url = "/admin.html" + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");
-        if (cleanPath === "/payment") req.url = "/payment.html" + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");
+        if (cleanPath === "/admin") req.url = `/admin.html${qs}`;
+        if (cleanPath === "/payment") req.url = `/payment.html${qs}`;
       }
       next();
     });
