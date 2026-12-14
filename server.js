@@ -16,7 +16,6 @@ const TOKEN_LIFETIME_SECONDS = 8 * 60 * 60;
 
 const requiredEnvironment = [
   "MONGODB_URI",
-  "ADMIN_PASSWORD",
   "SESSION_SECRET",
   "RAZORPAY_KEY_ID",
   "RAZORPAY_KEY_SECRET"
@@ -26,7 +25,7 @@ if (missingEnvironment.length) {
   console.error(`Setup required: missing ${missingEnvironment.join(", ")}. Run .\\setup.ps1 and enter your MongoDB and payment settings.`);
   process.exit(1);
 }
-if (process.env.ADMIN_PASSWORD.length < 12) {
+if (process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.length < 12) {
   console.error("Setup required: ADMIN_PASSWORD must be at least 12 characters.");
   process.exit(1);
 }
@@ -73,6 +72,7 @@ app.use(express.json({ limit: "8mb", type: "application/json" }));
 const client = new MongoClient(process.env.MONGODB_URI);
 let payments;
 let paymentLinks;
+let settings;
 let databaseReadyPromise;
 
 async function ensureDatabase() {
@@ -87,6 +87,7 @@ async function ensureDatabase() {
       paymentLinks = client.db(DATABASE_NAME).collection("payment_links");
       await paymentLinks.createIndex({ id: 1 }, { unique: true });
       await paymentLinks.createIndex({ tokenHash: 1 }, { unique: true });
+      settings = client.db(DATABASE_NAME).collection("settings");
     })().catch((error) => {
       databaseReadyPromise = undefined;
       throw error;
@@ -639,20 +640,44 @@ app.post("/api/payments/verify", async (req, res, next) => {
   }
 });
 
-app.post("/api/admin/login", loginLimiter, (req, res) => {
-  const password = req.body?.password;
-  const suppliedPassword = typeof password === "string" ? Buffer.from(password) : Buffer.alloc(0);
-  const configuredPassword = Buffer.from(process.env.ADMIN_PASSWORD);
-  if (suppliedPassword.length !== configuredPassword.length ||
-      !crypto.timingSafeEqual(suppliedPassword, configuredPassword)) {
-    return res.status(401).json({ error: "Incorrect admin password." });
+function verifyAdminPasswordHash(password, adminConfig) {
+  if (typeof password !== "string" || !adminConfig?.passwordHash || !adminConfig?.passwordSalt) {
+    return false;
   }
-  const token = signToken({
-    role: "admin",
-    exp: Math.floor(Date.now() / 1000) + TOKEN_LIFETIME_SECONDS
-  });
-  res.set("Cache-Control", "no-store");
-  res.json({ token });
+  const expected = Buffer.from(adminConfig.passwordHash, "hex");
+  const supplied = crypto.scryptSync(password, adminConfig.passwordSalt, expected.length);
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
+
+app.post("/api/admin/login", loginLimiter, async (req, res, next) => {
+  try {
+    const password = req.body?.password;
+    const adminConfig = await settings.findOne({ _id: "admin" });
+    let isValid = false;
+
+    if (adminConfig?.passwordHash && adminConfig?.passwordSalt) {
+      isValid = verifyAdminPasswordHash(password, adminConfig);
+    } else if (process.env.ADMIN_PASSWORD) {
+      const suppliedPassword = typeof password === "string" ? Buffer.from(password) : Buffer.alloc(0);
+      const configuredPassword = Buffer.from(process.env.ADMIN_PASSWORD);
+      isValid = suppliedPassword.length === configuredPassword.length &&
+        crypto.timingSafeEqual(suppliedPassword, configuredPassword);
+    } else {
+      return res.status(503).json({ error: "Admin password is not configured in MongoDB." });
+    }
+
+    if (!isValid) {
+      return res.status(401).json({ error: "Incorrect admin password." });
+    }
+    const token = signToken({
+      role: "admin",
+      exp: Math.floor(Date.now() / 1000) + TOKEN_LIFETIME_SECONDS
+    });
+    res.set("Cache-Control", "no-store");
+    res.json({ token });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.get("/api/admin/payments", requireAdmin, async (req, res, next) => {
