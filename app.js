@@ -453,6 +453,7 @@ function initAdminPage() {
   async function loadPayments() {
     const token = sessionStorage.getItem(ADMIN_TOKEN_KEY);
     showDashboard();
+    list.innerHTML = '<div class="empty-state">Loading captured payments…</div>';
     try {
       const result = await requestJson("/api/admin/payments", {
         headers: { Authorization: `Bearer ${token}` }
@@ -464,6 +465,7 @@ function initAdminPage() {
       if (error.status === 401) {
         sessionStorage.removeItem(ADMIN_TOKEN_KEY);
         showLogin();
+        showError(loginError, error.message || "Your session expired. Please sign in again.");
         return;
       }
       list.innerHTML = `<div class="empty-state">${escapeHtml(error.message)} <button id="retryLoad" class="clear-button" type="button">Retry</button></div>`;
@@ -474,7 +476,12 @@ function initAdminPage() {
   async function login(event) {
     event.preventDefault();
     hideError(loginError);
+    const submitBtn = loginForm.querySelector('button[type="submit"]');
     const password = document.querySelector("#adminPassword").value;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Signing in…";
+    }
     try {
       const result = await requestJson("/api/admin/login", {
         method: "POST",
@@ -485,6 +492,11 @@ function initAdminPage() {
       await loadPayments();
     } catch (error) {
       showError(loginError, error.message);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Sign in";
+      }
     }
   }
 

@@ -69,7 +69,10 @@ app.use(helmet({
 }));
 app.use(express.json({ limit: "8mb", type: "application/json" }));
 
-const client = new MongoClient(process.env.MONGODB_URI);
+const client = new MongoClient(process.env.MONGODB_URI, {
+  serverSelectionTimeoutMS: 8000,
+  connectTimeoutMS: 8000
+});
 let payments;
 let paymentLinks;
 let settings;
@@ -101,7 +104,10 @@ app.use("/api", async (req, res, next) => {
     await ensureDatabase();
     next();
   } catch (error) {
-    next(error);
+    console.error("MongoDB connection failed:", error);
+    return res.status(503).json({
+      error: "Database connection failed. Check MONGODB_URI in Vercel and allow 0.0.0.0/0 in MongoDB Atlas Network Access."
+    });
   }
 });
 
