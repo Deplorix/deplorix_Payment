@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Internship Payment | DeploriX Technologies</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-page="payment">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="topbar">
+      <a class="brand" href="./payment.html" aria-label="DeploriX Technologies home">
+        <span class="brand-mark">DX</span>
+        <span class="brand-name">DeploriX<small>TECHNOLOGIES</small></span>
+      </a>
+      <a class="back-link" href="https://deplorixtechnologies.site/internship/apply">← Back to Internships</a>
+    </header>
+
+    <main id="main-content" class="page-shell">
+      <div class="page-intro">
+        <div>
+          <span class="cohort-badge"><span aria-hidden="true">✦</span> 2026 Cohort Payment</span>
+          <h1>Internship Payment &amp; Enrollment</h1>
+          <p>Complete your student details and pay the fixed fee on your personal payment link. Payment verification completes automatically after Razorpay confirms the payment; attaching a screenshot is optional.</p>
+        </div>
+        <p class="helpline">Helpline: <strong>+91 99458 31090</strong></p>
+      </div>
+
+      <section class="enrollment-card">
+        <div class="card-topline">
+          <div class="card-brand">
+            <span class="card-brand-mark">DX</span>
+            <span><strong>DeploriX</strong><small>Technologies</small></span>
+          </div>
+          <span class="open-badge"><i></i> 2026 Cohort Open</span>
+        </div>
+
+        <div class="card-intro">
+          <span class="program-badge">✦ &nbsp;Internship Enrollment</span>
+          <h2>Student &amp; Payment Verification</h2>
+          <p>The fee on this link was set by the admissions team and cannot be changed here. Complete your details and pay with Razorpay; verification finishes automatically once payment is confirmed.</p>
+        </div>
+
+        <div class="progress-panel">
+          <div class="progress-heading">
+            <strong><span class="progress-icon">✓</span> Payment Form Completion</strong>
+            <strong id="progressValue">0%</strong>
+          </div>
+          <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+        </div>
+
+        <form id="paymentForm" novalidate>
+          <section class="form-section">
+            <div class="section-heading">
+              <span class="section-number">01</span>
+              <div><h3>Personal Information</h3><p>Contact details for enrollment verification</p></div>
+            </div>
+            <div class="field-grid">
+              <label>Full Name *<input name="fullName" placeholder="e.g., Aarav Sharma" autocomplete="name" required /></label>
+              <label>Email Address *<input name="email" type="email" placeholder="aarav.sharma@example.com" autocomplete="email" required /></label>
+              <label>Phone / WhatsApp Number *<input name="phone" type="tel" placeholder="+91 99458 31090" autocomplete="tel" required /></label>
+              <label>Date of Birth *<input name="dob" type="date" required /></label>
+              <label class="field-wide">City &amp; State *<input name="cityState" placeholder="e.g., Bengaluru, Karnataka" autocomplete="address-level2" required /></label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-heading">
+              <span class="section-number">02</span>
+              <div><h3>Academic Background</h3><p>Your institution, specialization, and graduation timeline</p></div>
+            </div>
+            <div class="field-grid">
+              <label class="field-wide">College / University Name *<input name="college" placeholder="e.g., RV College of Engineering, Bengaluru" required /></label>
+              <label>Degree &amp; Specialization / Branch *<input name="degreeBranch" placeholder="e.g., B.Tech Computer Science" required /></label>
+              <label>Current Semester / Academic Status *
+                <select name="currentSemester" required>
+                  <option value="">Select current status...</option>
+                  <option>1st Year (Semester 1–2)</option>
+                  <option>2nd Year (Semester 3–4)</option>
+                  <option>3rd Year (Semester 5–6)</option>
+                  <option>4th Year / Final Year (Semester 7–8)</option>
+                  <option>Recent Graduate</option>
+                </select>
+              </label>
+              <label>Expected / Completed Graduation Year *
+                <select name="gradYear" required>
+                  <option value="">Select year...</option>
+                  <option>2024</option><option>2025</option><option>2026</option>
+                  <option>2027</option><option>2028</option><option>2029</option>
+                </select>
+              </label>
+              <label>Course / Internship Track *<input name="track" placeholder="e.g., Full-Stack Web Development" required /></label>
+              <label>Preferred Batch / Start Date *
+                <select name="batchDate" required>
+                  <option value="">Select upcoming cohort...</option>
+                  <option>December 21, 2026 (Winter Fast-Track)</option>
+                  <option>January 1, 2027 (New Year Cohort)</option>
+                  <option>January 15, 2027 (Mid-January Batch)</option>
+                  <option>January 29, 2027 (Spring Cohort)</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="section-heading">
+              <span class="section-number">03</span>
+              <div><h3>Razorpay Secure Checkout</h3><p>Your payment is processed securely by Razorpay</p></div>
+            </div>
+            <div class="payment-instructions">
+              <div class="payment-amount">
+                <span>Internship admission fee</span>
+                <strong id="amountDisplay">Loading…</strong>
+                <small>One-time payment · INR · Razorpay</small>
+              </div>
+              <div class="razorpay-mark" aria-label="Razorpay Checkout">
+                <span class="razorpay-symbol">R</span>
+                <span><strong>Razorpay</strong><small>Secure online payments</small></span>
+              </div>
+              <p class="gateway-note">Cards, UPI, netbanking and other available methods are shown in Razorpay Checkout.</p>
+            </div>
+            <p class="safety-note"><strong>Payment safety:</strong> Your card, UPI and bank details are entered only in Razorpay Checkout and are never stored by this portal.</p>
+          </section>
+
+          <section class="form-section">
+            <div class="section-heading">
+              <span class="section-number">04</span>
+              <div><h3>Payment Screenshot (Optional)</h3><p>Optionally attach a Razorpay confirmation screenshot before paying for the admissions team</p></div>
+            </div>
+            <label id="uploadBox" class="upload-box" for="proofFile">
+              <span class="upload-icon">↑</span>
+              <strong>Choose your payment screenshot</strong>
+              <span>JPG, PNG or WEBP · Maximum 5 MB</span>
+              <input id="proofFile" type="file" accept="image/jpeg,image/png,image/webp" />
+            </label>
+            <div id="proofPreview" class="proof-preview hidden">
+              <div class="preview-bar"><span id="proofName"></span><button id="removeProof" type="button">Remove screenshot</button></div>
+              <img id="proofImage" alt="Payment screenshot preview" />
+            </div>
+          </section>
+
+          <label class="declaration"><input name="declaration" type="checkbox" required /><span>I confirm that the student and enrollment details provided are accurate. I understand the fee will be processed through Razorpay Checkout.</span></label>
+          <p id="formError" class="form-error hidden" role="alert"></p>
+          <p id="gatewayStatus" class="gateway-status hidden" role="status"></p>
+          <div class="form-actions">
+            <button id="clearForm" class="clear-button" type="reset">Clear Form</button>
+            <button id="submitButton" class="submit-button" type="submit">Pay with Razorpay <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </section>
+
+      <section id="successView" class="success-card hidden" aria-live="polite">
+        <span class="success-icon">✓</span>
+        <p class="success-eyebrow">Payment captured</p>
+        <h2>Payment verified successfully</h2>
+        <p>Your Razorpay payment is verified and your student details have been saved. The admissions team will now review your enrollment.</p>
+        <div class="success-grid">
+          <div><span>Enrollment reference</span><strong id="successId"></strong></div>
+          <div><span>Enrollment status</span><strong class="status-pending">Pending review</strong></div>
+          <div><span>Student</span><strong id="successName"></strong></div>
+          <div><span>Amount</span><strong id="successAmount"></strong></div>
+          <div class="success-wide"><span>Razorpay payment ID</span><strong id="successGatewayId"></strong></div>
+        </div>
+        <a class="success-back" href="https://deplorixtechnologies.site/internship/apply">Back to internship page</a>
+      </section>
+    </main>
+    <footer class="site-footer">© <span id="year"></span> DeploriX Technologies. Bangalore, India. All rights reserved.</footer>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

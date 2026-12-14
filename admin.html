@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Payment Approvals | DeploriX Technologies</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-page="admin">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="topbar">
+      <a class="brand" href="./payment.html" aria-label="DeploriX Technologies home">
+        <span class="brand-mark">DX</span>
+        <span class="brand-name">DeploriX<small>TECHNOLOGIES</small></span>
+      </a>
+      <a class="back-link" href="./payment.html">← Student Payment Page</a>
+    </header>
+    <main id="main-content" class="admin-shell">
+      <section id="loginCard" class="admin-login">
+        <span class="section-number">DX</span>
+        <p class="eyebrow">Admissions team</p>
+        <h1>Admin sign in</h1>
+        <p>Sign in to review captured payments and student enrollments.</p>
+        <form id="loginForm">
+          <label>Admin password<input id="adminPassword" type="password" autocomplete="current-password" required /></label>
+          <p id="loginError" class="form-error hidden" role="alert"></p>
+          <button class="submit-button" type="submit">Sign in</button>
+        </form>
+      </section>
+
+      <section id="dashboard" class="hidden">
+        <div class="admin-heading">
+          <div>
+            <span class="cohort-badge">Admissions</span>
+            <h1>Payment Approvals</h1>
+            <p>Review captured Razorpay payments and the student’s enrollment details.</p>
+          </div>
+          <div class="admin-actions">
+            <button id="refreshPayments" class="clear-button" type="button">Refresh</button>
+            <button id="signOut" class="clear-button" type="button">Sign out</button>
+          </div>
+        </div>
+        <section class="payment-link-panel">
+          <div>
+            <h2>Create a student payment link</h2>
+            <p>Set the fee in INR. The amount is locked to the link and cannot be changed by the student.</p>
+          </div>
+          <form id="paymentLinkForm" class="payment-link-form">
+            <label for="linkAmount">Payment amount (INR)</label>
+            <div class="payment-link-controls">
+              <input id="linkAmount" name="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter whole amount" required />
+              <button id="createLinkButton" class="submit-button" type="submit">Generate link</button>
+            </div>
+            <p id="linkError" class="form-error hidden" role="alert"></p>
+          </form>
+          <div id="generatedLink" class="generated-link hidden">
+            <label for="generatedLinkUrl">Share this link with the student</label>
+            <div class="payment-link-controls">
+              <input id="generatedLinkUrl" type="url" readonly />
+              <button id="copyLinkButton" class="clear-button" type="button">Copy link</button>
+            </div>
+            <p id="linkStatus" class="gateway-status" role="status"></p>
+          </div>
+        </section>
+        <div class="admin-toolbar">
+          <input id="paymentSearch" type="search" placeholder="Search student, application ID or Razorpay payment ID..." />
+          <span id="paymentCount" class="payment-count"></span>
+        </div>
+        <section id="paymentList" class="payment-list"></section>
+      </section>
+    </main>
+    <footer class="site-footer">DeploriX Technologies · Payment Administration</footer>
+
+    <dialog id="reviewDialog" class="review-dialog">
+      <button id="closeDialog" class="dialog-close" type="button" aria-label="Close">×</button>
+      <p class="eyebrow">Razorpay payment</p>
+      <h2>Review Enrollment</h2>
+      <div class="review-layout">
+        <div class="proof-image-wrap">
+          <img id="reviewImage" alt="Student payment screenshot" />
+          <p id="noProofMessage" class="no-proof-message hidden">No screenshot was attached to this payment record.</p>
+        </div>
+        <div id="reviewDetails" class="review-details"></div>
+      </div>
+    </dialog>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
