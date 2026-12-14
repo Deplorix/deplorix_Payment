@@ -49,6 +49,9 @@ const isProduction = process.env.NODE_ENV === "production";
 const staticFile = (name) => path.join(__dirname, name);
 
 app.disable("x-powered-by");
+if (isProduction || process.env.VERCEL) {
+  app.set("trust proxy", 1);
+}
 app.use(helmet({
   contentSecurityPolicy: isProduction ? {
     directives: {
@@ -506,6 +509,13 @@ app.post("/api/payments/status", async (req, res, next) => {
 
     const result = await razorpayRequest(`/orders/${encodeURIComponent(orderId)}/payments`);
     const items = Array.isArray(result.items) ? result.items : [];
+    const matchingPayments = items
+      .filter((payment) =>
+        payment.order_id === orderId &&
+        payment.amount === savedPayment.amount * 100 &&
+        payment.currency === "INR"
+      )
+      .sort((left, right) => (right.created_at || 0) - (left.created_at || 0));
     const capturedPayment = items.find((payment) =>
       payment.order_id === orderId &&
       payment.status === "captured" &&
@@ -514,15 +524,13 @@ app.post("/api/payments/status", async (req, res, next) => {
       payment.currency === "INR"
     );
     if (!capturedPayment) {
-      const authorizedPayment = items.find((payment) =>
-        payment.order_id === orderId &&
-        payment.status === "authorized" &&
-        payment.amount === savedPayment.amount * 100 &&
-        payment.currency === "INR"
-      );
+      const latestPayment = matchingPayments[0];
       return res.json({
         captured: false,
-        ...(authorizedPayment ? { authorized: true, razorpay_payment_id: authorizedPayment.id } : {})
+        ...(latestPayment?.status === "authorized"
+          ? { authorized: true, razorpay_payment_id: latestPayment.id }
+          : {}),
+        ...(latestPayment?.status === "failed" ? { failed: true } : {})
       });
     }
 
