@@ -70,6 +70,36 @@ app.use(express.json({ limit: "8mb", type: "application/json" }));
 const client = new MongoClient(process.env.MONGODB_URI);
 let payments;
 let paymentLinks;
+let databaseReadyPromise;
+
+async function ensureDatabase() {
+  if (!databaseReadyPromise) {
+    databaseReadyPromise = (async () => {
+      await client.connect();
+      payments = client.db(DATABASE_NAME).collection(COLLECTION_NAME);
+      await payments.createIndex({ id: 1 }, { unique: true });
+      await payments.createIndex({ razorpayOrderId: 1 }, { unique: true, sparse: true });
+      await payments.createIndex({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
+      await payments.createIndex({ submittedAt: -1 });
+      paymentLinks = client.db(DATABASE_NAME).collection("payment_links");
+      await paymentLinks.createIndex({ id: 1 }, { unique: true });
+      await paymentLinks.createIndex({ tokenHash: 1 }, { unique: true });
+    })().catch((error) => {
+      databaseReadyPromise = undefined;
+      throw error;
+    });
+  }
+  await databaseReadyPromise;
+}
+
+app.use("/api", async (req, res, next) => {
+  try {
+    await ensureDatabase();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -667,15 +697,7 @@ app.patch("/api/admin/payments/:id", requireAdmin, async (req, res, next) => {
 app.use("/api", (req, res) => res.status(404).json({ error: "API endpoint was not found." }));
 
 async function start() {
-  await client.connect();
-  payments = client.db(DATABASE_NAME).collection(COLLECTION_NAME);
-  await payments.createIndex({ id: 1 }, { unique: true });
-  await payments.createIndex({ razorpayOrderId: 1 }, { unique: true, sparse: true });
-  await payments.createIndex({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
-  await payments.createIndex({ submittedAt: -1 });
-  paymentLinks = client.db(DATABASE_NAME).collection("payment_links");
-  await paymentLinks.createIndex({ id: 1 }, { unique: true });
-  await paymentLinks.createIndex({ tokenHash: 1 }, { unique: true });
+  await ensureDatabase();
 
   const querySuffix = (url) => (url.includes("?") ? url.slice(url.indexOf("?")) : "");
 
@@ -710,12 +732,7 @@ async function start() {
     app.use(vite.middlewares);
   }
 
-  app.use((error, req, res, next) => {
-    if (res.headersSent) return next(error);
-    if (error.type === "entity.too.large") return res.status(413).json({ error: "The request is too large. Upload a screenshot up to 5 MB." });
-    console.error("Payment API request failed:", error);
-    res.status(500).json({ error: "The request could not be completed. Please try again later." });
-  });
+  app.use(errorHandler);
 
   const server = app.listen(PORT, HOST, () => {
     console.log(`DeploriX payment portal listening at http://${HOST}:${PORT}`);
@@ -724,8 +741,21 @@ async function start() {
   server.on("close", () => client.close());
 }
 
-start().catch(async (error) => {
-  console.error("Payment portal failed to start:", error);
-  await client.close().catch(() => {});
-  process.exitCode = 1;
-});
+function errorHandler(error, req, res, next) {
+  if (res.headersSent) return next(error);
+  if (error.type === "entity.too.large") return res.status(413).json({ error: "The request is too large. Upload a screenshot up to 5 MB." });
+  console.error("Payment API request failed:", error);
+  res.status(500).json({ error: "The request could not be completed. Please try again later." });
+}
+
+if (require.main === module) {
+  start().catch(async (error) => {
+    console.error("Payment portal failed to start:", error);
+    await client.close().catch(() => {});
+    process.exitCode = 1;
+  });
+} else {
+  app.use(errorHandler);
+}
+
+module.exports = app;
