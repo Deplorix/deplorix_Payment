@@ -14,7 +14,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; background: var(--canvas); color: var(--ink); }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--canvas); color: var(--ink); overflow-x: hidden; }
 button, input, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 .hidden { display: none !important; }
@@ -92,7 +92,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .safety-note { margin: 0 18px 18px; padding: 10px 12px; border: 1px solid #eee6c9; border-radius: 10px; background: #fffcf2; color: #75602b; font-size: 10px; line-height: 1.5; }
 .safety-note strong { color: #594616; }
 
-.upload-box { min-height: 124px; margin: 17px 18px 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 2px dashed #d4d1df; border-radius: 14px; background: #fdfcff; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.upload-box { min-height: 124px; margin: 17px 18px 18px; padding: 18px 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 2px dashed #d4d1df; border-radius: 14px; background: #fdfcff; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
 .upload-box:hover { border-color: #9b87eb; background: #fbfaff; }
 .upload-icon { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; background: var(--brand-soft); color: var(--brand); font-size: 18px; font-weight: 900; }
 .upload-box strong { margin-top: 4px; font-size: 12px; }
@@ -124,7 +124,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .success-grid span, .success-grid strong { display: block; }
 .success-wide { grid-column: 1 / -1; }
 .success-grid span { color: var(--muted); font-size: 9px; }
-.success-grid strong { margin-top: 4px; font-size: 11px; }
+.success-grid strong { margin-top: 4px; font-size: 11px; overflow-wrap: anywhere; }
 .status-pending { color: #a36200; }
 .success-back { display: inline-flex; margin-top: 4px; color: var(--brand); font-size: 11px; font-weight: 850; text-decoration: none; }
 .site-footer { padding: 18px 15px 22px; color: var(--muted); font-size: 10px; text-align: center; }
@@ -189,14 +189,15 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .payment-instructions { grid-template-columns: 1fr 1fr; }
   .payment-amount { grid-column: 1 / -1; }
   .review-layout { grid-template-columns: 1fr; }
+  .field-grid input, .field-grid select, .admin-login input, .admin-toolbar input, .payment-link-controls input { font-size: 16px; }
 }
 @media (max-width: 520px) {
-  .topbar { height: 66px; padding: 0 13px; }
+  .topbar { height: 64px; padding: 0 12px; }
   .brand-mark { width: 37px; height: 37px; }
   .brand-name { font-size: 13px; }
   .brand-name small { font-size: 8px; }
-  .back-link { padding: 9px 11px; font-size: 10px; }
-  .page-shell, .admin-shell { width: min(100% - 20px, 920px); padding-top: 24px; }
+  .back-link { min-height: 40px; padding: 8px 12px; font-size: 11px; }
+  .page-shell, .admin-shell { width: min(100% - 20px, 920px); padding-top: 20px; padding-bottom: max(36px, env(safe-area-inset-bottom)); }
   .enrollment-card { border-radius: 19px; }
   .card-topline { min-height: 57px; padding: 10px 14px; }
   .open-badge { padding: 6px 8px; font-size: 9px; }
@@ -205,28 +206,35 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .progress-panel { margin: 13px 14px 16px; padding: 13px; }
   .form-section { margin: 0 10px 12px; border-radius: 14px; }
   .section-heading { min-height: 61px; padding: 10px 12px; }
-  .section-heading h3 { font-size: 12px; }
-  .section-heading p { font-size: 9px; }
+  .section-heading h3 { font-size: 13px; }
+  .section-heading p { font-size: 10px; }
   .section-number { width: 30px; height: 30px; font-size: 10px; }
   .field-grid { grid-template-columns: 1fr; gap: 12px; padding: 14px 12px; }
   .field-grid .field-wide { grid-column: auto; }
-  .payment-instructions { margin: 13px 12px 0; padding: 11px; }
-  .safety-note { margin: 0 12px 13px; }
+  .payment-instructions { grid-template-columns: 1fr; margin: 13px 12px 0; padding: 12px; }
+  .razorpay-mark { min-height: 58px; }
+  .safety-note { margin: 10px 12px 13px; }
   .upload-box, .proof-preview { margin: 13px 12px; }
-  .declaration { margin: 3px 10px 0; padding: 11px; }
+  .preview-bar button { min-height: 36px; padding: 4px 8px; font-size: 11px; }
+  .declaration { margin: 3px 10px 0; padding: 12px; font-size: 11px; }
+  .declaration input { width: 20px; height: 20px; }
   .form-actions { flex-direction: column-reverse; padding: 15px 10px 17px; }
-  .clear-button, .submit-button { min-height: 44px; width: 100%; }
+  .clear-button, .submit-button { min-height: 46px; width: 100%; font-size: 13px; }
   .form-error { margin: 12px 10px 0; }
   .gateway-status { margin: 12px 10px 0; }
   .success-card { margin: 12px; padding: 20px 14px; }
   .success-grid { grid-template-columns: 1fr; }
   .admin-heading { align-items: flex-start; flex-direction: column; }
   .admin-actions { width: 100%; }
-  .admin-actions button { flex: 1; }
+  .admin-actions button { flex: 1; min-height: 44px; }
   .payment-link-panel { grid-template-columns: 1fr; padding: 15px; }
+  .payment-link-controls { flex-direction: column; }
+  .payment-link-controls .submit-button, .payment-link-controls .clear-button { width: 100%; min-height: 44px; }
   .generated-link { grid-column: auto; }
   .admin-toolbar { align-items: flex-start; flex-direction: column; }
   .admin-toolbar input { max-width: none; }
-  .payment-row { align-items: flex-start; flex-direction: column; }
-  .review-dialog { padding: 18px 14px; }
+  .payment-row { align-items: stretch; flex-direction: column; }
+  .review-button { width: 100%; min-height: 44px; font-size: 12px; }
+  .decision-button { min-height: 44px; font-size: 12px; }
+  .review-dialog { width: calc(100vw - 16px); max-height: 92dvh; padding: 18px 14px; }
 }

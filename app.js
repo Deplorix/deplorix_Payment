@@ -434,6 +434,12 @@ function initPaymentPage() {
     }, 0);
   });
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && currentOrder && !paymentCompleted) {
+      void checkCapturedPayment();
+    }
+  });
+
   loadConfig();
   submitButton.disabled = true;
   restorePendingPayment();
