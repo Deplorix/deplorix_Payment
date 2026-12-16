@@ -102,6 +102,10 @@ function initPaymentPage() {
     proofPreview.classList.add("hidden");
     uploadBox.classList.remove("hidden");
     updateProgress();
+    if (paymentCompleted) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Upload screenshot to submit";
+    }
   }
 
   function finishCheckout(response) {
@@ -116,13 +120,23 @@ function initPaymentPage() {
       const pending = JSON.parse(sessionStorage.getItem(pendingKey) || "{}");
       sessionStorage.setItem(pendingKey, JSON.stringify({ ...pending, paymentResponse }));
     } catch {
-      // Session storage may be unavailable; continue verifying immediately.
+      // Session storage may be unavailable; continue on this page.
     }
     document.querySelector("#clearForm").disabled = true;
     form.querySelectorAll("input:not(#proofFile), select").forEach((input) => { input.disabled = true; });
-    gatewayStatus.textContent = "Payment completed in Razorpay. Verifying your payment and finishing your enrollment…";
-    gatewayStatus.classList.remove("hidden");
-    void verifyPayment();
+    if (proofData) {
+      gatewayStatus.textContent = "Payment completed. Your screenshot is attached—click Submit to finish.";
+      gatewayStatus.classList.remove("hidden");
+      submitButton.disabled = false;
+      submitButton.textContent = "Submit";
+    } else {
+      gatewayStatus.textContent = "Payment completed. Upload your payment screenshot below, then click Submit.";
+      gatewayStatus.classList.remove("hidden");
+      submitButton.disabled = true;
+      submitButton.textContent = "Upload screenshot to submit";
+      document.querySelector("#uploadBox").closest(".form-section").scrollIntoView({ behavior: "smooth", block: "center" });
+      proofFile.focus({ preventScroll: true });
+    }
   }
 
   async function checkCapturedPayment() {
@@ -212,12 +226,16 @@ function initPaymentPage() {
 
   async function verifyPayment() {
     if (!currentOrder || !paymentResponse) return;
+    if (!proofData) {
+      showError(formError, "Please upload your payment screenshot before submitting.");
+      return;
+    }
 
     hideError(formError);
     submitButton.disabled = true;
     if (checkout) checkout.close();
-    submitButton.textContent = "Verifying payment…";
-    gatewayStatus.textContent = "Verifying the Razorpay payment and saving your enrollment…";
+    submitButton.textContent = "Submitting…";
+    gatewayStatus.textContent = "Uploading your screenshot and saving your enrollment…";
     gatewayStatus.classList.remove("hidden");
     try {
       const verified = await requestJson("/api/payments/verify", {
@@ -225,7 +243,8 @@ function initPaymentPage() {
         body: JSON.stringify({
           submissionId: currentOrder.submissionId,
           ...paymentResponse,
-          ...(proofData ? { proofData, proofName: proofFilename } : {})
+          proofData,
+          proofName: proofFilename
         })
       });
       document.querySelector("#successId").textContent = verified.id;
@@ -242,10 +261,10 @@ function initPaymentPage() {
       document.querySelector("#successView").classList.remove("hidden");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
-      gatewayStatus.textContent = `${error.message} Your payment response is saved on this page; retry submission without paying again.`;
+      gatewayStatus.textContent = `${error.message} Your payment details are saved on this page; retry submission without paying again.`;
       gatewayStatus.classList.remove("hidden");
       submitButton.disabled = false;
-      submitButton.textContent = "Retry verification";
+      submitButton.textContent = "Retry submit";
     }
   }
 
@@ -298,7 +317,7 @@ function initPaymentPage() {
       updateProgress();
       if (paymentCompleted) {
         submitButton.disabled = false;
-        submitButton.textContent = "Retry verification";
+        submitButton.textContent = "Submit";
       }
     };
     reader.onerror = () => showError(formError, "The screenshot could not be read. Please choose it again.");

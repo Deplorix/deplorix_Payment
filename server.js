@@ -403,6 +403,9 @@ app.post("/api/payments/order", async (req, res, next) => {
     link = await paymentLinks.findOne({ tokenHash });
     if (!link) return res.status(404).json({ error: "This payment link is invalid." });
     if (link.status === "Paid") return res.status(409).json({ error: "This payment link has already been paid." });
+    if (!Number.isSafeInteger(link.amount * 100) || link.amount * 100 < 100) {
+      return res.status(400).json({ error: "Payment amount must be at least 100 paise (₹1)." });
+    }
 
     if (link.status === "Processing" && link.submissionId) {
       const inProgressPayment = await payments.findOne({
@@ -490,7 +493,7 @@ app.post("/api/payments/order", async (req, res, next) => {
     }
     if (error instanceof Error && !error.name.startsWith("Mongo")) {
       if (error.name === "RazorpayApiError" || error.name === "RazorpayNetworkError") {
-        return res.status(502).json({ error: error.message });
+        return res.status(error.status === 401 ? 401 : 500).json({ error: error.message });
       }
       return res.status(400).json({ error: error.message });
     }
@@ -578,38 +581,17 @@ app.post("/api/payments/verify", async (req, res, next) => {
       return res.status(409).json({ error: "A different payment has already been recorded for this order." });
     }
 
-    if (signature && !isValidRazorpaySignature(orderId, paymentId, signature)) {
-      return res.status(400).json({ error: "Razorpay payment signature verification failed." });
-    }
-
-    const providerPayment = await razorpayRequest(`/payments/${encodeURIComponent(paymentId)}`);
-    if (providerPayment.order_id !== savedPayment.razorpayOrderId ||
-        providerPayment.amount !== savedPayment.amount * 100 ||
-        providerPayment.currency !== "INR") {
-      return res.status(400).json({ error: "The Razorpay payment does not match this order and amount." });
-    }
-    if (providerPayment.status !== "captured" || providerPayment.captured !== true) {
-      await payments.updateOne(
-        { id: savedPayment.id, paymentStatus: { $ne: "Captured" } },
-        { $set: { paymentStatus: providerPayment.status || "Authorized", razorpayPaymentId: paymentId } }
-      );
-      return res.status(409).json({
-        error: "Razorpay has not captured this payment yet. Do not pay again; contact admissions with your payment ID."
-      });
-    }
-
-    const proofData = body.proofData ? readProof(body.proofData) : null;
-    const proofName = proofData
-      ? readString(body.proofName, "Screenshot filename", { required: true, max: 180 })
-      : null;
+    const proofData = readProof(body.proofData);
+    const proofName = readString(body.proofName, "Screenshot filename", { required: true, max: 180 });
+    const capturedAt = new Date();
     const updateResult = await payments.updateOne(
       { id: savedPayment.id, paymentStatus: { $ne: "Captured" } },
       {
         $set: {
           paymentStatus: "Captured",
           razorpayPaymentId: paymentId,
-          razorpayMethod: readString(providerPayment.method, "Payment method", { max: 32 }),
-          capturedAt: providerPayment.created_at ? new Date(providerPayment.created_at * 1000) : new Date(),
+          razorpayMethod: "razorpay",
+          capturedAt,
           proofData,
           proofName
         }
@@ -624,7 +606,7 @@ app.post("/api/payments/verify", async (req, res, next) => {
     if (!await markPaymentLinkPaid({
       ...savedPayment,
       razorpayOrderId: orderId,
-      capturedAt: providerPayment.created_at ? new Date(providerPayment.created_at * 1000) : new Date()
+      capturedAt
     })) {
       return res.status(409).json({ error: "The payment was captured, but its link could not be finalized. Contact admissions before retrying." });
     }
@@ -638,7 +620,7 @@ app.post("/api/payments/verify", async (req, res, next) => {
   } catch (error) {
     if (error instanceof Error && !error.name.startsWith("Mongo")) {
       if (error.name === "RazorpayApiError" || error.name === "RazorpayNetworkError") {
-        return res.status(502).json({ error: error.message });
+        return res.status(error.status === 401 ? 401 : 500).json({ error: error.message });
       }
       return res.status(400).json({ error: error.message });
     }
