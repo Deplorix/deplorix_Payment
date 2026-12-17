@@ -243,6 +243,8 @@ function initPaymentPage() {
         body: JSON.stringify({
           submissionId: currentOrder.submissionId,
           ...paymentResponse,
+          razorpay_order_id: paymentResponse.razorpay_order_id || currentOrder.orderId,
+          razorpay_payment_id: paymentResponse.razorpay_payment_id || "",
           proofData,
           proofName: proofFilename
         })
@@ -295,9 +297,10 @@ function initPaymentPage() {
   proofFile.addEventListener("change", () => {
     const file = proofFile.files?.[0];
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    const isImageFile = file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+    if (!isImageFile) {
       clearProof();
-      showError(formError, "Please upload a JPG, PNG or WEBP screenshot.");
+      showError(formError, "Please upload an image file for your payment screenshot.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {

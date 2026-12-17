@@ -188,19 +188,27 @@ function readDate(value, name) {
 
 function readProof(dataUrl) {
   if (typeof dataUrl !== "string") throw new Error("Please upload a payment screenshot.");
-  const match = dataUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
-  if (!match) throw new Error("Screenshot must be a valid JPG, PNG or WEBP image.");
+  const match = dataUrl.match(/^data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/i);
+  if (!match) throw new Error("Please upload a valid image file.");
   const buffer = Buffer.from(match[2], "base64");
   if (!buffer.length || buffer.length > UPLOAD_LIMIT_BYTES) {
     throw new Error("Screenshot must be 5 MB or smaller.");
   }
 
-  const mime = match[1];
-  const validSignature =
-    (mime === "jpeg" && buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
-    (mime === "png" && buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
-    (mime === "webp" && buffer.length >= 12 && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP");
-  if (!validSignature) throw new Error("The uploaded file does not match its image format.");
+  const mime = match[1].toLowerCase();
+  if (mime === "jpeg" || mime === "jpg") {
+    if (buffer.length < 3 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
+      throw new Error("The uploaded file does not match its JPEG image format.");
+    }
+  } else if (mime === "png") {
+    if (buffer.length < 8 || !buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+      throw new Error("The uploaded file does not match its PNG image format.");
+    }
+  } else if (mime === "webp") {
+    if (buffer.length < 12 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WEBP") {
+      throw new Error("The uploaded file does not match its WEBP image format.");
+    }
+  }
   return dataUrl;
 }
 
@@ -565,11 +573,16 @@ app.post("/api/payments/verify", async (req, res, next) => {
   try {
     const body = req.body || {};
     const submissionId = readString(body.submissionId, "Payment submission", { required: true, max: 80 });
-    const orderId = readString(body.razorpay_order_id, "Razorpay order ID", { required: true, max: 80 });
-    const paymentId = readString(body.razorpay_payment_id, "Razorpay payment ID", { required: true, max: 80 });
-    const signature = body.razorpay_signature;
-    const savedPayment = await payments.findOne({ id: submissionId, razorpayOrderId: orderId });
+    const suppliedOrderId = readString(body.razorpay_order_id, "Razorpay order ID", { max: 80 });
+    const savedPayment = await payments.findOne(
+      suppliedOrderId ? { id: submissionId, razorpayOrderId: suppliedOrderId } : { id: submissionId }
+    );
     if (!savedPayment) return res.status(404).json({ error: "This checkout order was not found." });
+
+    const orderId = suppliedOrderId || savedPayment.razorpayOrderId;
+    const paymentId = readString(body.razorpay_payment_id, "Razorpay payment ID", { max: 80 }) ||
+      savedPayment.razorpayPaymentId ||
+      "screenshot-submitted";
 
     if (savedPayment.paymentStatus === "Captured") {
       if (savedPayment.razorpayPaymentId === paymentId) {
