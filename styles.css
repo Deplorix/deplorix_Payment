@@ -244,9 +244,12 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .upi-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .upi-open-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 11px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 850; text-decoration: none; box-shadow: 0 5px 12px rgba(91,56,213,.18); }
 .upi-open-button:hover { background: var(--brand-strong); }
+.upi-app-link { text-decoration: none; min-height: 44px; }
 .upi-qr-card { display: grid; place-items: center; gap: 8px; padding: 14px; border: 1px solid #e8e5ee; border-radius: 15px; background: #fff; text-align: center; }
 .upi-qr-card img { width: 100%; max-width: 210px; height: auto; border-radius: 8px; display: block; }
 .upi-qr-card small { color: var(--muted); font-size: 10px; font-weight: 700; }
+.qr-download-link { color: var(--brand); font-size: 11px; font-weight: 800; text-decoration: none; padding: 6px 10px; border-radius: 8px; background: var(--brand-soft); }
+.qr-download-link:hover { background: #e7e0ff; }
 .upi-qr-placeholder { margin: 24px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .utr-field { padding: 17px 18px 0; }
 .utr-field label { display: grid; gap: 7px; color: #444958; font-size: 10px; font-weight: 850; letter-spacing: .055em; text-transform: uppercase; }

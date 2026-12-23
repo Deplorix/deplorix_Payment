@@ -49,6 +49,10 @@ function initPaymentPage() {
   const copyUpiButton = document.querySelector("#copyUpiButton");
   const upiCopyStatus = document.querySelector("#upiCopyStatus");
   const upiPayLink = document.querySelector("#upiPayLink");
+  const gpayLink = document.querySelector("#gpayLink");
+  const phonepeLink = document.querySelector("#phonepeLink");
+  const paytmLink = document.querySelector("#paytmLink");
+  const downloadQrLink = document.querySelector("#downloadQrLink");
   const upiQrImage = document.querySelector("#upiQrImage");
   const upiQrPlaceholder = document.querySelector("#upiQrPlaceholder");
   const linkToken = new URLSearchParams(window.location.search).get("token");
@@ -100,12 +104,24 @@ function initPaymentPage() {
       document.querySelector("#payeeNameDisplay").textContent = config.payeeName;
       document.querySelector("#upiIdDisplay").textContent = config.upiId;
       copyUpiButton.disabled = false;
-      upiPayLink.href = config.upiUri;
-      upiPayLink.classList.remove("hidden");
+      const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isIos) {
+        gpayLink.href = config.gpayUri;
+        phonepeLink.href = config.phonepeUri;
+        paytmLink.href = config.paytmUri;
+        gpayLink.classList.remove("hidden");
+        phonepeLink.classList.remove("hidden");
+        paytmLink.classList.remove("hidden");
+      } else {
+        upiPayLink.href = config.upiUri;
+        upiPayLink.classList.remove("hidden");
+      }
       if (config.qrDataUrl) {
         upiQrImage.src = config.qrDataUrl;
         upiQrImage.classList.remove("hidden");
         upiQrPlaceholder.classList.add("hidden");
+        downloadQrLink.href = config.qrDataUrl;
+        downloadQrLink.classList.remove("hidden");
       }
       submitButton.disabled = false;
     } catch (error) {

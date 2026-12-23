@@ -249,15 +249,21 @@ async function getUpiConfig() {
   return { upiId, payeeName };
 }
 
-function buildUpiUri({ upiId, payeeName, amount, note }) {
-  const params = new URLSearchParams({
+function buildUpiQuery({ upiId, payeeName, amount, note }) {
+  const fields = {
     pa: upiId,
     pn: payeeName,
     am: Number(amount).toFixed(2),
     cu: "INR",
     tn: note
-  });
-  return `upi://pay?${params.toString()}`;
+  };
+  return Object.entries(fields)
+    .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
+    .join("&");
+}
+
+function buildUpiUri(details) {
+  return `upi://pay?${buildUpiQuery(details)}`;
 }
 
 app.get("/api/payment-links/:token", async (req, res, next) => {
@@ -272,12 +278,13 @@ app.get("/api/payment-links/:token", async (req, res, next) => {
       return res.status(503).json({ error: "UPI payment details are not configured yet. Please contact the admissions team." });
     }
 
-    const upiUri = buildUpiUri({
+    const upiQuery = buildUpiQuery({
       upiId,
       payeeName,
       amount: link.amount,
       note: "DeploriX Internship Fee"
     });
+    const upiUri = `upi://pay?${upiQuery}`;
     const qrDataUrl = await QRCode.toDataURL(upiUri, {
       width: 280,
       margin: 2,
@@ -290,6 +297,9 @@ app.get("/api/payment-links/:token", async (req, res, next) => {
       upiId,
       payeeName,
       upiUri,
+      gpayUri: `tez://upi/pay?${upiQuery}`,
+      phonepeUri: `phonepe://pay?${upiQuery}`,
+      paytmUri: `paytmmp://pay?${upiQuery}`,
       qrDataUrl
     });
   } catch (error) {
