@@ -22,7 +22,7 @@
         <div>
           <span class="cohort-badge"><span aria-hidden="true">✦</span> 2026 Cohort Payment</span>
           <h1>Internship Payment &amp; Enrollment</h1>
-          <p>Complete your student details, pay the fixed fee directly via UPI (scan QR or open your UPI app), then upload your payment screenshot and submit.</p>
+          <p>Complete your student details, scan the UPI QR code (or pay to the UPI ID) for the fixed fee, then upload your payment screenshot and submit.</p>
         </div>
         <p class="helpline">Helpline: <strong>+91 99458 31090</strong></p>
       </div>
@@ -106,9 +106,15 @@
           <section class="form-section">
             <div class="section-heading">
               <span class="section-number">03</span>
-              <div><h3>Direct UPI Payment</h3><p>Pay directly via Google Pay, PhonePe, Paytm, BHIM or any UPI app</p></div>
+              <div><h3>Scan &amp; Pay via UPI</h3><p>Scan the QR code with Google Pay, PhonePe, Paytm, BHIM or any UPI app</p></div>
             </div>
             <div class="upi-payment-grid">
+              <div class="upi-qr-card">
+                <img id="upiQrImage" class="hidden" alt="Scan to pay via UPI" />
+                <p id="upiQrPlaceholder" class="upi-qr-placeholder">QR code will appear once your payment link loads.</p>
+                <small>Scan with any UPI app</small>
+                <a id="downloadQrLink" class="qr-download-link hidden" href="#" download="deplorix-upi-qr.png">Save QR image</a>
+              </div>
               <div class="upi-details">
                 <div class="payment-amount">
                   <span>Internship admission fee</span>
@@ -124,22 +130,10 @@
                     <button id="copyUpiButton" class="clear-button" type="button" disabled>Copy UPI ID</button>
                   </div>
                 </div>
-                <div class="upi-actions">
-                  <a id="upiPayLink" class="upi-open-button hidden" href="#">Open UPI App &amp; Pay <span aria-hidden="true">→</span></a>
-                  <a id="gpayLink" class="clear-button upi-app-link hidden" href="#">GPay</a>
-                  <a id="phonepeLink" class="clear-button upi-app-link hidden" href="#">PhonePe</a>
-                  <a id="paytmLink" class="clear-button upi-app-link hidden" href="#">Paytm</a>
-                </div>
                 <p id="upiCopyStatus" class="gateway-note hidden" role="status"></p>
               </div>
-              <div class="upi-qr-card">
-                <img id="upiQrImage" class="hidden" alt="Scan to pay via UPI" />
-                <p id="upiQrPlaceholder" class="upi-qr-placeholder">QR code will appear once your payment link loads.</p>
-                <small>Scan with any UPI app</small>
-                <a id="downloadQrLink" class="qr-download-link hidden" href="#" download="deplorix-upi-qr.png">Save QR image</a>
-              </div>
             </div>
-            <p class="safety-note"><strong>Direct UPI transfer:</strong> Pay the exact amount shown above using the QR code, UPI ID, or UPI app button, then upload your payment confirmation screenshot below. If your UPI app blocks the direct app button, save/scan the QR code or pay manually to the UPI ID above.</p>
+            <p class="safety-note"><strong>How to pay:</strong> Scan the QR code with any UPI app (or tap <strong>Save QR image</strong> / <strong>Copy UPI ID</strong> on mobile) to pay the exact amount shown above, then upload your payment screenshot below.</p>
           </section>
 
           <section class="form-section">

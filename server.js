@@ -296,10 +296,6 @@ app.get("/api/payment-links/:token", async (req, res, next) => {
       amount: link.amount,
       upiId,
       payeeName,
-      upiUri,
-      gpayUri: `tez://upi/pay?${upiQuery}`,
-      phonepeUri: `phonepe://pay?${upiQuery}`,
-      paytmUri: `paytmmp://pay?${upiQuery}`,
       qrDataUrl
     });
   } catch (error) {
