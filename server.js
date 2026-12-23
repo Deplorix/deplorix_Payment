@@ -6,6 +6,7 @@ const express = require("express");
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 const { MongoClient } = require("mongodb");
+const QRCode = require("qrcode");
 
 const PORT = Number(process.env.PORT || 4174);
 const HOST = process.env.HOST || (process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
@@ -16,13 +17,11 @@ const TOKEN_LIFETIME_SECONDS = 8 * 60 * 60;
 
 const requiredEnvironment = [
   "MONGODB_URI",
-  "SESSION_SECRET",
-  "RAZORPAY_KEY_ID",
-  "RAZORPAY_KEY_SECRET"
+  "SESSION_SECRET"
 ];
 const missingEnvironment = requiredEnvironment.filter((name) => !process.env[name]);
 if (missingEnvironment.length) {
-  console.error(`Setup required: missing ${missingEnvironment.join(", ")}. Run .\\setup.ps1 and enter your MongoDB and payment settings.`);
+  console.error(`Setup required: missing ${missingEnvironment.join(", ")}. Run .\\setup.ps1 and enter your MongoDB and session settings.`);
   process.exit(1);
 }
 if (process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.length < 12) {
@@ -31,15 +30,6 @@ if (process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.length < 12) {
 }
 if (process.env.SESSION_SECRET.length < 32) {
   console.error("Setup required: SESSION_SECRET must be at least 32 characters.");
-  process.exit(1);
-}
-
-if (!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(process.env.RAZORPAY_KEY_ID)) {
-  console.error("Setup required: RAZORPAY_KEY_ID must be a Razorpay test or live Key ID.");
-  process.exit(1);
-}
-if (process.env.RAZORPAY_KEY_SECRET.startsWith("replace-")) {
-  console.error("Setup required: replace the example RAZORPAY_KEY_SECRET with the secret from Razorpay Dashboard.");
   process.exit(1);
 }
 
@@ -55,11 +45,11 @@ app.use(helmet({
   contentSecurityPolicy: isProduction ? {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "https://checkout.razorpay.com"],
+      scriptSrc: ["'self'"],
       styleSrc: ["'self'"],
-      imgSrc: ["'self'", "data:", "https://*.razorpay.com"],
-      connectSrc: ["'self'", "https://api.razorpay.com", "https://*.razorpay.com"],
-      frameSrc: ["https://*.razorpay.com"],
+      imgSrc: ["'self'", "data:"],
+      connectSrc: ["'self'"],
+      frameSrc: ["'none'"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],
@@ -84,8 +74,6 @@ async function ensureDatabase() {
       await client.connect();
       payments = client.db(DATABASE_NAME).collection(COLLECTION_NAME);
       await payments.createIndex({ id: 1 }, { unique: true });
-      await payments.createIndex({ razorpayOrderId: 1 }, { unique: true, sparse: true });
-      await payments.createIndex({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
       await payments.createIndex({ submittedAt: -1 });
       paymentLinks = client.db(DATABASE_NAME).collection("payment_links");
       await paymentLinks.createIndex({ id: 1 }, { unique: true });
@@ -186,6 +174,14 @@ function readDate(value, name) {
   return date;
 }
 
+function readUpiId(value) {
+  const upiId = readString(value, "UPI ID", { required: true, max: 120 }).toLowerCase();
+  if (!/^[a-z0-9._-]{2,}@[a-z0-9.-]{2,}$/i.test(upiId)) {
+    throw new Error("Enter a valid UPI ID (e.g., name@okaxis or business@ybl).");
+  }
+  return upiId;
+}
+
 function readProof(dataUrl) {
   if (typeof dataUrl !== "string") throw new Error("Please upload a payment screenshot.");
   const match = dataUrl.match(/^data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/i);
@@ -232,7 +228,6 @@ function readStudentDetails(body) {
   }
 
   return {
-    applicationId: readString(body.applicationId, "Application ID", { max: 80 }) || "Not provided",
     fullName: readString(body.fullName, "Full name", { required: true, max: 120 }),
     email,
     phone,
@@ -247,126 +242,55 @@ function readStudentDetails(body) {
   };
 }
 
-async function razorpayRequest(resource, { method = "GET", body } = {}) {
-  let response;
-  try {
-    response = await fetch(`https://api.razorpay.com/v1${resource}`, {
-      method,
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64")}`,
-        ...(body ? { "Content-Type": "application/json" } : {})
-      },
-      ...(body ? { body: JSON.stringify(body) } : {})
-    });
-  } catch {
-    const error = new Error("Unable to connect to Razorpay. Check the server's internet connection and try again.");
-    error.name = "RazorpayNetworkError";
-    throw error;
-  }
-
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(result.error?.description || "Razorpay rejected the request.");
-    error.name = "RazorpayApiError";
-    error.status = response.status;
-    throw error;
-  }
-  return result;
+async function getUpiConfig() {
+  const saved = await settings.findOne({ _id: "upi" });
+  const upiId = (saved?.upiId || process.env.UPI_ID || "chaitanyacrt03@okaxis").trim();
+  const payeeName = (saved?.payeeName || process.env.UPI_NAME || process.env.ORGANIZATION_NAME || "DeploriX Technologies").trim();
+  return { upiId, payeeName };
 }
 
-function isValidRazorpaySignature(orderId, paymentId, signature) {
-  if (typeof signature !== "string" || !/^[a-f\d]{64}$/i.test(signature)) return false;
-  const expected = crypto
-    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-    .update(`${orderId}|${paymentId}`)
-    .digest();
-  const supplied = Buffer.from(signature, "hex");
-  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
-}
-
-function checkoutResponse(payment, orderId, student) {
-  return {
-    submissionId: payment.id,
-    orderId,
-    amount: payment.amount * 100,
-    currency: "INR",
-    keyId: process.env.RAZORPAY_KEY_ID,
-    organizationName: process.env.ORGANIZATION_NAME || "DeploriX Technologies",
-    student: { name: student.fullName, email: student.email, phone: student.phone }
-  };
-}
-
-async function reusePaymentLinkOrder(link, student, res) {
-  if (!link.orderId || !link.submissionId) return false;
-  const payment = await payments.findOne({ id: link.submissionId, paymentLinkId: link.id });
-  if (!payment) {
-    res.status(409).json({ error: "This payment link is being prepared. Please retry in a moment." });
-    return true;
-  }
-  if (payment.paymentStatus === "Captured") {
-    await paymentLinks.updateOne(
-      { id: link.id, orderId: link.orderId },
-      { $set: { status: "Paid", paidAt: payment.capturedAt || new Date() } }
-    );
-    res.status(409).json({ error: "This payment link has already been paid." });
-    return true;
-  }
-  const update = await payments.updateOne(
-    { id: payment.id, paymentStatus: { $ne: "Captured" } },
-    { $set: { ...student, updatedAt: new Date() } }
-  );
-  if (!update.matchedCount) {
-    res.status(409).json({ error: "This payment link has already been paid." });
-    return true;
-  }
-  res.set("Cache-Control", "no-store");
-  res.json(checkoutResponse(payment, link.orderId, student));
-  return true;
-}
-
-async function markPaymentLinkPaid(payment) {
-  const filter = {
-    id: payment.paymentLinkId,
-    orderId: payment.razorpayOrderId,
-    submissionId: payment.id
-  };
-  const link = await paymentLinks.findOne(filter);
-  if (!link) return false;
-  if (link.status === "Paid") return true;
-  const result = await paymentLinks.updateOne(
-    { ...filter, status: { $ne: "Paid" } },
-    { $set: { status: "Paid", paidAt: payment.capturedAt || new Date() } }
-  );
-  if (result.matchedCount) return true;
-  const current = await paymentLinks.findOne(filter);
-  return current?.status === "Paid";
+function buildUpiUri({ upiId, payeeName, amount, note }) {
+  const params = new URLSearchParams({
+    pa: upiId,
+    pn: payeeName,
+    am: Number(amount).toFixed(2),
+    cu: "INR",
+    tn: note
+  });
+  return `upi://pay?${params.toString()}`;
 }
 
 app.get("/api/payment-links/:token", async (req, res, next) => {
   try {
     const { tokenHash } = readPaymentLinkToken(req.params.token);
-    let link = await paymentLinks.findOne({ tokenHash });
+    const link = await paymentLinks.findOne({ tokenHash });
     if (!link) return res.status(404).json({ error: "This payment link is invalid." });
     if (link.status === "Paid") return res.status(410).json({ error: "This payment link has already been paid." });
-    if (link.status === "Processing" && !link.orderId) {
-      const payment = link.submissionId
-        ? await payments.findOne({ id: link.submissionId, paymentLinkId: link.id })
-        : null;
-      if (payment?.razorpayOrderId) {
-        await paymentLinks.updateOne(
-          { id: link.id, status: "Processing", submissionId: link.submissionId },
-          { $set: { status: "Active", orderId: payment.razorpayOrderId } }
-        );
-        link = await paymentLinks.findOne({ id: link.id });
-      } else {
-        return res.status(409).json({ error: "This payment link is being prepared. Please retry in a moment." });
-      }
+
+    const { upiId, payeeName } = await getUpiConfig();
+    if (!upiId) {
+      return res.status(503).json({ error: "UPI payment details are not configured yet. Please contact the admissions team." });
     }
+
+    const upiUri = buildUpiUri({
+      upiId,
+      payeeName,
+      amount: link.amount,
+      note: "DeploriX Internship Fee"
+    });
+    const qrDataUrl = await QRCode.toDataURL(upiUri, {
+      width: 280,
+      margin: 2,
+      color: { dark: "#171923", light: "#ffffff" }
+    });
+
     res.set("Cache-Control", "no-store");
     res.json({
       amount: link.amount,
-      keyId: process.env.RAZORPAY_KEY_ID,
-      organizationName: process.env.ORGANIZATION_NAME || "DeploriX Technologies"
+      upiId,
+      payeeName,
+      upiUri,
+      qrDataUrl
     });
   } catch (error) {
     if (error instanceof Error && !error.name.startsWith("Mongo")) {
@@ -376,265 +300,73 @@ app.get("/api/payment-links/:token", async (req, res, next) => {
   }
 });
 
-app.post("/api/admin/payment-links", requireAdmin, async (req, res, next) => {
-  try {
-    const amount = Number(req.body?.amount);
-    if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(amount * 100)) {
-      return res.status(400).json({ error: "Enter a positive whole-number amount in INR." });
-    }
-    const token = crypto.randomBytes(32).toString("hex");
-    const paymentLink = {
-      id: crypto.randomUUID(),
-      tokenHash: crypto.createHash("sha256").update(token).digest("hex"),
-      amount,
-      status: "Active",
-      createdAt: new Date()
-    };
-    await paymentLinks.insertOne(paymentLink);
-    res.set("Cache-Control", "no-store");
-    res.status(201).json({ token, amount: paymentLink.amount, createdAt: paymentLink.createdAt });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post("/api/payments/order", async (req, res, next) => {
-  let link;
-  let payment;
-  let linkClaimed = false;
-  let providerOrderCreated = false;
+app.post("/api/payments/submit", async (req, res, next) => {
   try {
     const body = req.body || {};
-    if (body.declaration !== true) return res.status(400).json({ error: "Please confirm the payment declaration." });
+    if (body.declaration !== true) {
+      return res.status(400).json({ error: "Please confirm the payment declaration." });
+    }
     const { tokenHash } = readPaymentLinkToken(body.linkToken);
     const student = readStudentDetails(body);
-    link = await paymentLinks.findOne({ tokenHash });
+    const utr = readString(body.utr, "UPI Transaction ID / UTR", { max: 64 });
+    const proofData = readProof(body.proofData);
+    const proofName = readString(body.proofName, "Screenshot filename", { required: true, max: 180 });
+
+    const link = await paymentLinks.findOne({ tokenHash });
     if (!link) return res.status(404).json({ error: "This payment link is invalid." });
     if (link.status === "Paid") return res.status(409).json({ error: "This payment link has already been paid." });
-    if (!Number.isSafeInteger(link.amount * 100) || link.amount * 100 < 100) {
-      return res.status(400).json({ error: "Payment amount must be at least 100 paise (₹1)." });
-    }
 
-    if (link.status === "Processing" && link.submissionId) {
-      const inProgressPayment = await payments.findOne({
-        id: link.submissionId,
-        paymentLinkId: link.id
-      });
-      if (inProgressPayment?.razorpayOrderId) {
-        await paymentLinks.updateOne(
-          { id: link.id, status: "Processing", submissionId: link.submissionId },
-          { $set: { status: "Active", orderId: inProgressPayment.razorpayOrderId } }
-        );
-        link = await paymentLinks.findOne({ id: link.id });
-      } else {
-        return res.status(409).json({ error: "This payment link is being prepared. Please retry in a moment." });
-      }
+    const { upiId, payeeName } = await getUpiConfig();
+    if (!upiId) {
+      return res.status(503).json({ error: "UPI payment details are not configured yet. Please contact the admissions team." });
     }
-    if (await reusePaymentLinkOrder(link, student, res)) return;
 
     const submissionId = crypto.randomUUID();
+    const submittedAt = new Date();
     const claim = await paymentLinks.updateOne(
-      { id: link.id, status: "Active", orderId: { $exists: false } },
-      { $set: { status: "Processing", submissionId, orderStartingAt: new Date() } }
+      { id: link.id, status: { $ne: "Paid" } },
+      { $set: { status: "Paid", submissionId, paidAt: submittedAt } }
     );
     if (!claim.matchedCount) {
-      const currentLink = await paymentLinks.findOne({ id: link.id });
-      if (currentLink?.status === "Paid") {
-        return res.status(409).json({ error: "This payment link has already been paid." });
-      }
-      if (currentLink && await reusePaymentLinkOrder(currentLink, student, res)) return;
-      return res.status(409).json({ error: "This payment link is being prepared. Please retry in a moment." });
+      return res.status(409).json({ error: "This payment link has already been paid." });
     }
-    linkClaimed = true;
-    payment = {
+
+    const payment = {
       id: submissionId,
       paymentLinkId: link.id,
       ...student,
       amount: link.amount,
+      paymentMethod: "UPI",
+      upiId,
+      payeeName,
+      utr: utr || "Not provided",
       status: "Pending",
-      paymentStatus: "Initializing",
-      submittedAt: new Date()
+      paymentStatus: "Submitted",
+      proofData,
+      proofName,
+      submittedAt
     };
-    await payments.insertOne(payment);
 
-    const order = await razorpayRequest("/orders", {
-      method: "POST",
-      body: {
-        amount: payment.amount * 100,
-        currency: "INR",
-        receipt: payment.id.replaceAll("-", "").slice(0, 40),
-        notes: {
-          applicationId: payment.applicationId,
-          studentName: payment.fullName
-        }
-      }
-    });
-    providerOrderCreated = Boolean(order.id);
-    if (!order.id || order.amount !== payment.amount * 100 || order.currency !== "INR") {
-      const error = new Error("Razorpay returned an unexpected order response.");
-      error.name = "RazorpayApiError";
-      throw error;
-    }
-    await payments.updateOne(
-      { id: payment.id },
-      { $set: { razorpayOrderId: order.id, paymentStatus: "Created" } }
-    );
-    const linkUpdate = await paymentLinks.updateOne(
-      { id: link.id, status: "Processing", submissionId: payment.id },
-      { $set: { status: "Active", orderId: order.id }, $unset: { orderStartingAt: "" } }
-    );
-    if (!linkUpdate.matchedCount) {
-      throw new Error("Checkout was created but could not be linked. Retry this payment link before paying.");
-    }
-    res.set("Cache-Control", "no-store");
-    res.status(201).json(checkoutResponse(payment, order.id, student));
-  } catch (error) {
-    if (linkClaimed && !providerOrderCreated && payment) {
-      await payments.updateOne(
-        { id: payment.id },
-        { $set: { paymentStatus: "Order Failed", orderFailureAt: new Date() } }
-      );
+    try {
+      await payments.insertOne(payment);
+    } catch (insertError) {
       await paymentLinks.updateOne(
-        { id: link.id, status: "Processing", submissionId: payment.id },
-        { $set: { status: "Active" }, $unset: { submissionId: "", orderStartingAt: "" } }
+        { id: link.id, submissionId },
+        { $set: { status: "Active" }, $unset: { submissionId: "", paidAt: "" } }
       );
-    }
-    if (error instanceof Error && !error.name.startsWith("Mongo")) {
-      if (error.name === "RazorpayApiError" || error.name === "RazorpayNetworkError") {
-        return res.status(error.status === 401 ? 401 : 500).json({ error: error.message });
-      }
-      return res.status(400).json({ error: error.message });
-    }
-    next(error);
-  }
-});
-
-app.post("/api/payments/status", async (req, res, next) => {
-  try {
-    const body = req.body || {};
-    const submissionId = readString(body.submissionId, "Payment submission", { required: true, max: 80 });
-    const orderId = readString(body.orderId, "Razorpay order ID", { required: true, max: 80 });
-    const savedPayment = await payments.findOne({ id: submissionId, razorpayOrderId: orderId });
-    if (!savedPayment) return res.status(404).json({ error: "This checkout order was not found." });
-
-    if (savedPayment.paymentStatus === "Captured") {
-      return res.json({
-        captured: true,
-        razorpay_payment_id: savedPayment.razorpayPaymentId,
-        razorpay_order_id: orderId
-      });
-    }
-
-    const result = await razorpayRequest(`/orders/${encodeURIComponent(orderId)}/payments`);
-    const items = Array.isArray(result.items) ? result.items : [];
-    const matchingPayments = items
-      .filter((payment) =>
-        payment.order_id === orderId &&
-        payment.amount === savedPayment.amount * 100 &&
-        payment.currency === "INR"
-      )
-      .sort((left, right) => (right.created_at || 0) - (left.created_at || 0));
-    const capturedPayment = items.find((payment) =>
-      payment.order_id === orderId &&
-      payment.status === "captured" &&
-      payment.captured === true &&
-      payment.amount === savedPayment.amount * 100 &&
-      payment.currency === "INR"
-    );
-    if (!capturedPayment) {
-      const latestPayment = matchingPayments[0];
-      return res.json({
-        captured: false,
-        ...(latestPayment?.status === "authorized"
-          ? { authorized: true, razorpay_payment_id: latestPayment.id }
-          : {}),
-        ...(latestPayment?.status === "failed" ? { failed: true } : {})
-      });
+      throw insertError;
     }
 
     res.set("Cache-Control", "no-store");
-    res.json({
-      captured: true,
-      razorpay_payment_id: capturedPayment.id,
-      razorpay_order_id: orderId
+    res.status(201).json({
+      id: payment.id,
+      status: payment.status,
+      paymentStatus: payment.paymentStatus,
+      amount: payment.amount,
+      utr: payment.utr
     });
   } catch (error) {
     if (error instanceof Error && !error.name.startsWith("Mongo")) {
-      if (error.name === "RazorpayApiError" || error.name === "RazorpayNetworkError") {
-        return res.status(502).json({ error: error.message });
-      }
-      return res.status(400).json({ error: error.message });
-    }
-    next(error);
-  }
-});
-
-app.post("/api/payments/verify", async (req, res, next) => {
-  try {
-    const body = req.body || {};
-    const submissionId = readString(body.submissionId, "Payment submission", { required: true, max: 80 });
-    const suppliedOrderId = readString(body.razorpay_order_id, "Razorpay order ID", { max: 80 });
-    const savedPayment = await payments.findOne(
-      suppliedOrderId ? { id: submissionId, razorpayOrderId: suppliedOrderId } : { id: submissionId }
-    );
-    if (!savedPayment) return res.status(404).json({ error: "This checkout order was not found." });
-
-    const orderId = suppliedOrderId || savedPayment.razorpayOrderId;
-    const paymentId = readString(body.razorpay_payment_id, "Razorpay payment ID", { max: 80 }) ||
-      savedPayment.razorpayPaymentId ||
-      "screenshot-submitted";
-
-    if (savedPayment.paymentStatus === "Captured") {
-      if (savedPayment.razorpayPaymentId === paymentId) {
-        if (!await markPaymentLinkPaid(savedPayment)) {
-          return res.status(409).json({ error: "The payment was captured, but its link could not be finalized. Contact admissions before retrying." });
-        }
-        return res.json({ id: savedPayment.id, status: savedPayment.status, paymentStatus: savedPayment.paymentStatus, amount: savedPayment.amount });
-      }
-      return res.status(409).json({ error: "A different payment has already been recorded for this order." });
-    }
-
-    const proofData = readProof(body.proofData);
-    const proofName = readString(body.proofName, "Screenshot filename", { required: true, max: 180 });
-    const capturedAt = new Date();
-    const updateResult = await payments.updateOne(
-      { id: savedPayment.id, paymentStatus: { $ne: "Captured" } },
-      {
-        $set: {
-          paymentStatus: "Captured",
-          razorpayPaymentId: paymentId,
-          razorpayMethod: "razorpay",
-          capturedAt,
-          proofData,
-          proofName
-        }
-      }
-    );
-    if (!updateResult.matchedCount) {
-      const current = await payments.findOne({ id: savedPayment.id });
-      if (current?.paymentStatus !== "Captured" || current.razorpayPaymentId !== paymentId) {
-        return res.status(409).json({ error: "A different payment was recorded for this order." });
-      }
-    }
-    if (!await markPaymentLinkPaid({
-      ...savedPayment,
-      razorpayOrderId: orderId,
-      capturedAt
-    })) {
-      return res.status(409).json({ error: "The payment was captured, but its link could not be finalized. Contact admissions before retrying." });
-    }
-    res.json({
-      id: savedPayment.id,
-      status: savedPayment.status,
-      paymentStatus: "Captured",
-      amount: savedPayment.amount,
-      razorpayPaymentId: paymentId
-    });
-  } catch (error) {
-    if (error instanceof Error && !error.name.startsWith("Mongo")) {
-      if (error.name === "RazorpayApiError" || error.name === "RazorpayNetworkError") {
-        return res.status(error.status === 401 ? 401 : 500).json({ error: error.message });
-      }
       return res.status(400).json({ error: error.message });
     }
     next(error);
@@ -681,10 +413,61 @@ app.post("/api/admin/login", loginLimiter, async (req, res, next) => {
   }
 });
 
+app.get("/api/admin/upi", requireAdmin, async (req, res, next) => {
+  try {
+    const config = await getUpiConfig();
+    res.set("Cache-Control", "no-store");
+    res.json(config);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put("/api/admin/upi", requireAdmin, async (req, res, next) => {
+  try {
+    const upiId = readUpiId(req.body?.upiId);
+    const payeeName = readString(req.body?.payeeName, "Payee / Business Name", { required: true, max: 120 });
+    await settings.updateOne(
+      { _id: "upi" },
+      { $set: { upiId, payeeName, updatedAt: new Date() } },
+      { upsert: true }
+    );
+    res.set("Cache-Control", "no-store");
+    res.json({ upiId, payeeName });
+  } catch (error) {
+    if (error instanceof Error && !error.name.startsWith("Mongo")) {
+      return res.status(400).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+app.post("/api/admin/payment-links", requireAdmin, async (req, res, next) => {
+  try {
+    const amount = Number(req.body?.amount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      return res.status(400).json({ error: "Enter a positive whole-number amount in INR." });
+    }
+    const token = crypto.randomBytes(32).toString("hex");
+    const paymentLink = {
+      id: crypto.randomUUID(),
+      tokenHash: crypto.createHash("sha256").update(token).digest("hex"),
+      amount,
+      status: "Active",
+      createdAt: new Date()
+    };
+    await paymentLinks.insertOne(paymentLink);
+    res.set("Cache-Control", "no-store");
+    res.status(201).json({ token, amount: paymentLink.amount, createdAt: paymentLink.createdAt });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get("/api/admin/payments", requireAdmin, async (req, res, next) => {
   try {
     const result = await payments.find(
-      { paymentStatus: "Captured" },
+      { paymentStatus: { $in: ["Submitted", "Captured"] } },
       { projection: { proofData: 0, _id: 0 } }
     )
       .sort({ submittedAt: -1 })
@@ -700,7 +483,7 @@ app.get("/api/admin/payments", requireAdmin, async (req, res, next) => {
 app.get("/api/admin/payments/:id", requireAdmin, async (req, res, next) => {
   try {
     const payment = await payments.findOne(
-      { id: req.params.id, paymentStatus: "Captured" },
+      { id: req.params.id, paymentStatus: { $in: ["Submitted", "Captured"] } },
       { projection: { _id: 0 } }
     );
     if (!payment) return res.status(404).json({ error: "Payment submission was not found." });
@@ -718,7 +501,7 @@ app.patch("/api/admin/payments/:id", requireAdmin, async (req, res, next) => {
       return res.status(400).json({ error: "Status must be Approved or Rejected." });
     }
     const result = await payments.updateOne(
-      { id: req.params.id, paymentStatus: "Captured" },
+      { id: req.params.id, paymentStatus: { $in: ["Submitted", "Captured"] } },
       { $set: { status, reviewedAt: new Date() } }
     );
     if (!result.matchedCount) return res.status(404).json({ error: "Payment submission was not found." });

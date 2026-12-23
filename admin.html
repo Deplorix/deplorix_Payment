@@ -21,7 +21,7 @@
         <span class="section-number">DX</span>
         <p class="eyebrow">Admissions team</p>
         <h1>Admin sign in</h1>
-        <p>Sign in to review captured payments and student enrollments.</p>
+        <p>Sign in to manage UPI settings, payment links, and student enrollments.</p>
         <form id="loginForm">
           <label>Admin password<input id="adminPassword" type="password" autocomplete="current-password" required /></label>
           <p id="loginError" class="form-error hidden" role="alert"></p>
@@ -34,13 +34,32 @@
           <div>
             <span class="cohort-badge">Admissions</span>
             <h1>Payment Approvals</h1>
-            <p>Review captured Razorpay payments and the student’s enrollment details.</p>
+            <p>Configure your receiving UPI ID, generate payment links, and review submitted screenshots.</p>
           </div>
           <div class="admin-actions">
             <button id="refreshPayments" class="clear-button" type="button">Refresh</button>
             <button id="signOut" class="clear-button" type="button">Sign out</button>
           </div>
         </div>
+
+        <section class="payment-link-panel">
+          <div>
+            <h2>Direct UPI Settings</h2>
+            <p>Students will pay directly to this UPI ID via QR code or UPI app. Changes apply immediately to all active payment links.</p>
+          </div>
+          <form id="upiSettingsForm" class="payment-link-form">
+            <label for="upiIdInput">Receiving UPI ID</label>
+            <input id="upiIdInput" name="upiId" type="text" placeholder="e.g., deplorix@okaxis" required />
+            <label for="payeeNameInput">Payee / Business Name</label>
+            <div class="payment-link-controls">
+              <input id="payeeNameInput" name="payeeName" type="text" placeholder="DeploriX Technologies" required />
+              <button id="saveUpiButton" class="submit-button" type="submit">Save UPI</button>
+            </div>
+            <p id="upiError" class="form-error hidden" role="alert"></p>
+            <p id="upiSaveStatus" class="gateway-status hidden" role="status"></p>
+          </form>
+        </section>
+
         <section class="payment-link-panel">
           <div>
             <h2>Create a student payment link</h2>
@@ -63,8 +82,9 @@
             <p id="linkStatus" class="gateway-status" role="status"></p>
           </div>
         </section>
+
         <div class="admin-toolbar">
-          <input id="paymentSearch" type="search" placeholder="Search student, application ID or Razorpay payment ID..." />
+          <input id="paymentSearch" type="search" placeholder="Search student, UTR, email or phone..." />
           <span id="paymentCount" class="payment-count"></span>
         </div>
         <section id="paymentList" class="payment-list"></section>
@@ -74,7 +94,7 @@
 
     <dialog id="reviewDialog" class="review-dialog">
       <button id="closeDialog" class="dialog-close" type="button" aria-label="Close">×</button>
-      <p class="eyebrow">Razorpay payment</p>
+      <p class="eyebrow">Direct UPI payment</p>
       <h2>Review Enrollment</h2>
       <div class="review-layout">
         <div class="proof-image-wrap">

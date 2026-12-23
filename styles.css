@@ -83,11 +83,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .payment-instructions { display: grid; grid-template-columns: .9fr 1.1fr; align-items: center; gap: 12px; margin: 17px 18px 4px; padding: 14px; border: 1px solid #e7e1fb; border-radius: 15px; background: linear-gradient(135deg, #fbfaff, #fff); }
 .payment-amount span, .payment-amount small { display: block; color: var(--muted); font-size: 10px; }
 .payment-amount strong { display: block; margin: 6px 0 3px; color: var(--brand-strong); font-size: 26px; letter-spacing: -.04em; }
-.razorpay-mark { min-height: 70px; display: flex; align-items: center; gap: 9px; padding: 11px 14px; border: 1px solid #e8e5ee; border-radius: 12px; background: #fff; }
-.razorpay-symbol { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: #e8f0ff; color: #1558a6; font-size: 20px; font-weight: 950; }
-.razorpay-mark strong, .razorpay-mark small { display: block; }
-.razorpay-mark strong { font-size: 12px; }
-.razorpay-mark small { margin-top: 3px; color: var(--muted); font-size: 9px; }
 .gateway-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .safety-note { margin: 0 18px 18px; padding: 10px 12px; border: 1px solid #eee6c9; border-radius: 10px; background: #fffcf2; color: #75602b; font-size: 10px; line-height: 1.5; }
 .safety-note strong { color: #594616; }
@@ -212,7 +207,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .field-grid { grid-template-columns: 1fr; gap: 12px; padding: 14px 12px; }
   .field-grid .field-wide { grid-column: auto; }
   .payment-instructions { grid-template-columns: 1fr; margin: 13px 12px 0; padding: 12px; }
-  .razorpay-mark { min-height: 58px; }
   .safety-note { margin: 10px 12px 13px; }
   .upload-box, .proof-preview { margin: 13px 12px; }
   .preview-bar button { min-height: 36px; padding: 4px 8px; font-size: 11px; }
@@ -237,4 +231,35 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .review-button { width: 100%; min-height: 44px; font-size: 12px; }
   .decision-button { min-height: 44px; font-size: 12px; }
   .review-dialog { width: calc(100vw - 16px); max-height: 92dvh; padding: 18px 14px; }
+}
+
+
+.upi-payment-grid { display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 16px; margin: 17px 18px 8px; }
+.upi-details { display: grid; gap: 12px; min-width: 0; }
+.upi-id-box { display: grid; gap: 5px; padding: 13px 14px; border: 1px solid #e7e1fb; border-radius: 13px; background: #fbfaff; }
+.upi-id-box > span { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.upi-id-box > strong { font-size: 13px; margin-bottom: 4px; }
+.upi-id-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.upi-id-row code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 700; color: var(--brand-strong); word-break: break-all; }
+.upi-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.upi-open-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 11px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 850; text-decoration: none; box-shadow: 0 5px 12px rgba(91,56,213,.18); }
+.upi-open-button:hover { background: var(--brand-strong); }
+.upi-qr-card { display: grid; place-items: center; gap: 8px; padding: 14px; border: 1px solid #e8e5ee; border-radius: 15px; background: #fff; text-align: center; }
+.upi-qr-card img { width: 100%; max-width: 210px; height: auto; border-radius: 8px; display: block; }
+.upi-qr-card small { color: var(--muted); font-size: 10px; font-weight: 700; }
+.upi-qr-placeholder { margin: 24px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.utr-field { padding: 17px 18px 0; }
+.utr-field label { display: grid; gap: 7px; color: #444958; font-size: 10px; font-weight: 850; letter-spacing: .055em; text-transform: uppercase; }
+.utr-field input { width: 100%; height: 44px; outline: none; border: 1px solid #dedfe4; border-radius: 11px; background: #fff; padding: 0 12px; color: var(--ink); font-size: 12px; font-weight: 500; }
+.utr-field input:focus { border-color: #9b87eb; box-shadow: 0 0 0 3px rgba(91,56,213,.1); }
+
+@media (max-width: 720px) {
+  .upi-payment-grid { grid-template-columns: 1fr; }
+  .utr-field input, #upiIdInput, #payeeNameInput { font-size: 16px; }
+}
+@media (max-width: 520px) {
+  .upi-payment-grid { margin: 13px 12px 6px; }
+  .upi-id-row { flex-direction: column; align-items: stretch; }
+  .upi-id-row .clear-button, .upi-open-button { width: 100%; min-height: 44px; }
+  .utr-field { padding: 13px 12px 0; }
 }
